@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Torus Drift</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+[hidden] { display: none !important; }
+/* Layout: full-bleed dark photo studio with the glass ring centred; one compact control card bottom-left (full width on phones). Single dark look by choice. */
+:root {
+  --stage: #000000;
+  --ink: #f2f2f0;
+  --ink-dim: rgba(242, 242, 240, .58);
+  --card: rgba(20, 20, 22, .72);
+  --edge: rgba(242, 242, 240, .14);
+  --accent: #9fd8ff;
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--stage); color: var(--ink); font-family: var(--font-display); overflow: hidden; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(300px, calc(100% - 32px));
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel h1 { margin: 0; font-size: .95rem; font-weight: 800; letter-spacing: .01em; }
+.field { display: grid; gap: 4px; }
+.field label, .field-label, .row label { font-family: var(--font-data); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
+.panel input[type="text"] {
+  font: 500 .9rem/1.2 var(--font-display); color: var(--ink);
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px;
+}
+.row { display: grid; grid-template-columns: 82px 1fr 40px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.seg button {
+  font: 500 .8rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 8px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--stage); background: var(--accent); }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+}
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c" aria-label="A spinning glass torus in a dark photo studio, bending the text behind it."></canvas>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>Torus Drift</h1>
+  <div class="field">
+    <label for="txt">Text behind the glass</label>
+    <input id="txt" type="text" value="hello world!" maxlength="40" spellcheck="false">
+  </div>
+  <div class="field">
+    <span class="field-label" id="motion-label">Motion</span>
+    <div class="seg" role="group" aria-labelledby="motion-label">
+      <button type="button" id="motion-fixed" data-motion="fixed" aria-pressed="false">Fixed</button>
+      <button type="button" id="motion-roam" data-motion="roam" aria-pressed="true">Roaming</button>
+    </div>
+  </div>
+  <div class="row"><label for="count">Tori</label><input id="count" type="range" min="1" max="8" step="1" value="1"><output for="count" id="count-v">1</output></div>
+  <div class="row"><label for="thickness">Thickness</label><input id="thickness" type="range" min="0" max="3" step="0.05" value="1.2"><output for="thickness" id="thickness-v">1.20</output></div>
+  <div class="row"><label for="roughness">Roughness</label><input id="roughness" type="range" min="0" max="1" step="0.05" value="0"><output for="roughness" id="roughness-v">0.00</output></div>
+  <div class="row"><label for="ior">IOR</label><input id="ior" type="range" min="1" max="2.333" step="0.01" value="1.25"><output for="ior" id="ior-v">1.25</output></div>
+  <div class="row"><label for="dispersion">Dispersion</label><input id="dispersion" type="range" min="0" max="10" step="0.1" value="4"><output for="dispersion" id="dispersion-v">4.0</output></div>
+</form>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);   // until the photo arrives
+
+const CAM_Z = 5, TEXT_Z = -1;
+const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
+cam.position.set(0, 0, CAM_Z);
+
+/* ---------- light and surroundings: a real photographed studio ----------
+   Poly Haven "Studio Small 09" (CC0): a 360° HDR photo of a small studio with black walls and two gridded
+   octaboxes. The HDR lights the glass and fills every reflection; a 4k photo of the same room stands behind the
+   text. Both are turned by VIEW_YAW so the dark side of the room (door, chairs, reflector) faces the camera:
+   photo column 0.78 sits at the centre of the screen. three.js draws scene.background into the transmission
+   pass, so the glass bends the photo as well as the text.
+   Artifacts do not serve .hdr files, so the HDR travels as base64 text and goes to RGBELoader as a blob. */
+const VIEW_YAW = THREE.MathUtils.degToRad(190.8);
+const LAMP = new THREE.Vector3(0.4342, 0.6874, -0.5822);   // brightest 0.05% of the HDR (hdr-check.mjs), photo frame
+scene.backgroundRotation.set(0, VIEW_YAW, 0);
+scene.environmentRotation.set(0, VIEW_YAW, 0);
+fetch('textures/studio_small_09_1k.hdr.b64.txt')
+  .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+  .then((b64) => {
+    const bin = Uint8Array.from(atob(b64.replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bin]));
+    new RGBELoader().load(url, (hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      scene.environment = hdr;
+      URL.revokeObjectURL(url);
+    }, undefined, (err) => console.error('Torus Drift: the studio HDR did not decode.', err));
+  })
+  .catch((err) => console.error('Torus Drift: textures/studio_small_09_1k.hdr.b64.txt did not load.', err));
+new THREE.TextureLoader().load('textures/studio_small_09_4k.jpg', (photo) => {
+  photo.mapping = THREE.EquirectangularReflectionMapping;
+  photo.colorSpace = THREE.SRGBColorSpace;   // sRGB, so three.js shows it as photographed, without tone mapping
+  scene.background = photo;
+}, undefined, (err) => console.error('Torus Drift: textures/studio_small_09_4k.jpg did not load.', err));
+
+// Key light from the studio's brightest lamp, turned with the photo.
+const key = new THREE.DirectionalLight(0xffffff, 2);
+key.position.copy(LAMP).applyAxisAngle(new THREE.Vector3(0, 1, 0), VIEW_YAW).multiplyScalar(10);
+scene.add(key);
+// Two glint lights from the sides, so each ring catches highlights on its rim.
+const glintL = new THREE.DirectionalLight(0xdfefff, 3);
+glintL.position.set(-4, -1.5, 2);
+const glintR = new THREE.DirectionalLight(0xfff1e0, 2);
+glintR.position.set(4, 1, 1.5);
+scene.add(glintL, glintR);
+
+/* ---------- backdrop: the studio photo plus scrolling rows of text ----------
+   Glass only shows what is behind it, and three.js's transmission pass only sees opaque objects and the
+   background. So everything behind the rings is opaque: the studio photo is the background, and the text rows
+   use alphaTest (cut-out, not blended) so they still count as opaque. */
+const ANISO = renderer.capabilities.getMaxAnisotropy();
+
+const ROW_PX = 256;
+const rowFont = (px) => `800 ${px}px "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif`;
+const rowGeo = new THREE.PlaneGeometry(1, 1);
+const textRows = [];
+let rowH = 1, rowsW = 1;
+const textInput = document.getElementById('txt');
+
+// Paint one seamless tile of "text · " into a fresh texture (canvas size changes, so the old texture is disposed).
+function paintRow(row) {
+  const s = (textInput.value.trim() || ' ') + '   ·   ';
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d');
+  g.font = rowFont(ROW_PX * 0.62);
+  c.width = Math.min(4096, Math.max(64, Math.ceil(g.measureText(s).width)));
+  c.height = ROW_PX;
+  g.font = rowFont(ROW_PX * 0.62);
+  g.textBaseline = 'middle';
+  if (row.solid) {
+    g.fillStyle = '#ffffff';
+    g.fillText(s, 0, ROW_PX / 2);
+  } else {
+    g.strokeStyle = row.tone;
+    g.lineWidth = 6;
+    g.lineJoin = 'round';
+    g.strokeText(s, 0, ROW_PX / 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.anisotropy = ANISO;
+  const tileW = (c.width / ROW_PX) * rowH;           // one tile's width in world units
+  tex.repeat.x = rowsW / tileW;
+  tex.offset.x = row.mesh.material.map ? row.mesh.material.map.offset.x : Math.random();
+  if (row.mesh.material.map) row.mesh.material.map.dispose();
+  row.mesh.material.map = tex;
+  row.rate = (rowsW * 0.035) / tileW * row.dir;      // texture units per second
+}
+function paintRows() { textRows.forEach(paintRow); }
+textInput.addEventListener('input', paintRows);
+
+// Odd number of rows so one sits dead centre; that one is solid white, the rest are outlines.
+function layoutBackdrop() {
+  const v = viewSize(CAM_Z - TEXT_Z);
+  let n = Math.max(3, Math.round(v.h / Math.min(v.w * 0.12, v.h * 0.2)));
+  if (n % 2 === 0) n++;
+  rowH = v.h / n;
+  rowsW = v.w * 1.02;
+  while (textRows.length < n) {
+    const mesh = new THREE.Mesh(rowGeo, new THREE.MeshBasicMaterial({ alphaTest: 0.5, toneMapped: false }));
+    scene.add(mesh);
+    textRows.push({ mesh, rate: 0 });
+  }
+  while (textRows.length > n) {
+    const r = textRows.pop();
+    scene.remove(r.mesh);
+    r.mesh.material.map?.dispose();
+    r.mesh.material.dispose();
+  }
+  textRows.forEach((r, i) => {
+    r.solid = i === (n - 1) / 2;
+    r.tone = i % 2 ? '#5d6488' : '#8f98c2';
+    r.dir = i % 2 ? 1 : -1;
+    r.mesh.scale.set(rowsW, rowH, 1);
+    r.mesh.position.set(0, ((n - 1) / 2 - i) * rowH, TEXT_Z);
+  });
+  paintRows();
+}
+
+/* ---------- the glass ring ---------- */
+const glassMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff,
+  metalness: 0,
+  roughness: 0,
+  transmission: 1,
+  thickness: 1.2,
+  ior: 1.25,
+  dispersion: 4,
+  // Clear glass face-on reflects ~1% at IOR 1.25, so over black it vanishes. A clear coat and a brighter
+  // environment give every ring a visible glossy edge wherever it roams, not only over the text.
+  clearcoat: 1,
+  clearcoatRoughness: 0,
+  envMapIntensity: 1.6,
+  specularIntensity: 1,
+});
+// Every ring shares one geometry and one material, so the sliders change all of them at once.
+const torusGeo = new THREE.TorusGeometry(1, 0.4, 128, 256);
+const OUTER = 2 * (1 + 0.4);
+const rings = [];
+
+for (const id of ['thickness', 'roughness', 'ior', 'dispersion']) {
+  const input = document.getElementById(id);
+  const out = document.getElementById(id + '-v');
+  const digits = id === 'dispersion' ? 1 : 2;
+  input.addEventListener('input', () => {
+    glassMat[id] = Number(input.value);
+    out.textContent = Number(input.value).toFixed(digits);
+  });
+}
+const panel = document.getElementById('panel');
+const menuBtn = document.getElementById('menu');
+panel.addEventListener('submit', (e) => e.preventDefault());
+// Settings start closed; the hamburger opens and closes them, and Escape closes them.
+function setMenu(open) {
+  panel.hidden = !open;
+  menuBtn.setAttribute('aria-expanded', String(open));
+  menuBtn.setAttribute('aria-label', open ? 'Close settings' : 'Settings');
+}
+menuBtn.addEventListener('click', () => setMenu(panel.hidden));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !panel.hidden) { setMenu(false); menuBtn.focus(); }
+});
+
+/* ---------- sizing ---------- */
+const bounds = new THREE.Vector2();
+let speed = 1;
+let front = { w: 1, h: 1 };
+const sizes = { fixed: 1, roam: 1 };
+const fixedSpots = [];
+function viewSize(dist) {
+  const h = 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * dist;
+  return { w: h * cam.aspect, h };
+}
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+
+  layoutBackdrop();
+
+  front = viewSize(CAM_Z);
+  speed = Math.max(front.w, front.h) * 0.16;
+  layout();
+}
+// Sizes and spots for the current ring count. Fixed: a centred grid that fills the screen. Roaming: rings shrink as more are added.
+function layout() {
+  const n = Math.max(1, rings.length);
+  const cols = Math.min(n, Math.max(1, Math.round(Math.sqrt(n * front.w / front.h))));
+  const rows = Math.ceil(n / cols);
+  const cellW = front.w * 0.9 / cols, cellH = front.h * 0.8 / rows;
+  sizes.fixed = Math.min(Math.min(front.w * 0.42, front.h * 0.72), Math.min(cellW, cellH) * 0.9) / OUTER;
+  fixedSpots.length = 0;
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
+    const inRow = r === rows - 1 ? n - r * cols : cols;
+    fixedSpots.push(new THREE.Vector3((c - (inRow - 1) / 2) * cellW, ((rows - 1) / 2 - r) * cellH, 0));
+  }
+  const s = sizes.roam = Math.min(front.w * 0.3, front.h * 0.5) / OUTER / Math.pow(n, 0.4);
+  // Roaming box: a ring's centre stays far enough in that its outer edge touches, not crosses, the screen edge.
+  bounds.set(Math.max(0, front.w / 2 - 1.4 * s), Math.max(0, front.h / 2 - 1.4 * s));
+}
+window.addEventListener('resize', resize);
+resize();
+// Redraw once the display face has loaded, so the canvas text is not stuck in the fallback font.
+document.fonts.load('800 100px "Bricolage Grotesque"').then(paintRows, () => {});
+
+/* ---------- pointer tilt and loop ---------- */
+const tilt = new THREE.Vector2();
+const tiltTarget = new THREE.Vector2();
+canvas.addEventListener('pointermove', (e) => {
+  tiltTarget.set(e.clientX / window.innerWidth - 0.5, e.clientY / window.innerHeight - 0.5);
+});
+
+// Roaming: each ring drifts across the whole page and bounces off the edges; its heading wanders slowly so the path never repeats.
+// Rings pass through each other rather than colliding.
+const ORIGIN = new THREE.Vector2();
+function roam(ring, dt) {
+  const p = ring.mesh.position, h = ring.heading;
+  ring.wander += dt;
+  h.rotateAround(ORIGIN, Math.sin(ring.wander * 0.4) * 0.35 * dt).normalize();
+  p.x += h.x * speed * ring.pace * dt;
+  p.y += h.y * speed * ring.pace * dt;
+  if (Math.abs(p.x) > bounds.x) {
+    const side = Math.sign(p.x);
+    p.x = side * bounds.x;
+    h.x = -side * Math.abs(h.x);
+  }
+  if (Math.abs(p.y) > bounds.y) {
+    const side = Math.sign(p.y);
+    p.y = side * bounds.y;
+    h.y = -side * Math.abs(h.y);
+  }
+}
+
+function addRing() {
+  const first = rings.length === 0;
+  const angle = first ? 0.7 : Math.random() * Math.PI * 2;
+  const mesh = new THREE.Mesh(torusGeo, glassMat);
+  if (!first) mesh.position.set((Math.random() * 2 - 1) * bounds.x, (Math.random() * 2 - 1) * bounds.y, 0);
+  mesh.rotation.x = first ? 0 : Math.random() * Math.PI * 2;
+  mesh.scale.setScalar(first ? sizes[motion] : 0.001); // new rings grow in from nothing
+  scene.add(mesh);
+  rings.push({
+    mesh,
+    heading: new THREE.Vector2(Math.cos(angle), Math.sin(angle)),
+    wander: Math.random() * 10,
+    pace: first ? 1 : 0.8 + Math.random() * 0.4,
+    spin: first ? 1.2 : 0.9 + Math.random() * 0.6,
+    yaw: first ? 0 : Math.random() * Math.PI,
+  });
+}
+function setCount(n) {
+  while (rings.length < n) addRing();
+  while (rings.length > n) scene.remove(rings.pop().mesh);
+  layout();
+}
+
+// Motion setting: Fixed lays the rings out in a centred grid; Roaming sends smaller rings round the page.
+// Motion and ring count are remembered in this browser only.
+const motionButtons = [...document.querySelectorAll('[data-motion]')];
+let motion = 'roam';
+try { if (localStorage.getItem('glass-torus-motion') === 'fixed') motion = 'fixed'; } catch (e) { /* storage blocked: keep default */ }
+function setMotion(m) {
+  motion = m;
+  motionButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.motion === m)));
+  try { localStorage.setItem('glass-torus-motion', m); } catch (e) { /* storage blocked: choice lasts this visit */ }
+}
+motionButtons.forEach((b) => b.addEventListener('click', () => setMotion(b.dataset.motion)));
+setMotion(motion);
+
+const countInput = document.getElementById('count');
+const countOut = document.getElementById('count-v');
+let count = 1;
+try { count = Math.min(8, Math.max(1, Number(localStorage.getItem('glass-torus-count')) || 1)); } catch (e) { /* storage blocked: keep default */ }
+countInput.value = String(count);
+countOut.textContent = String(count);
+countInput.addEventListener('input', () => {
+  const n = Number(countInput.value);
+  countOut.textContent = String(n);
+  setCount(n);
+  try { localStorage.setItem('glass-torus-count', String(n)); } catch (e) { /* storage blocked: choice lasts this visit */ }
+});
+setCount(count);
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const still = reduceMotion.matches;
+  const roaming = motion === 'roam' && !still;
+  const ease = still ? 1 : 1 - Math.exp(-dt * 3);
+  const size = sizes[roaming ? 'roam' : 'fixed'];
+  tilt.lerp(tiltTarget, still ? 1 : 1 - Math.exp(-dt * 5));
+  if (!still) textRows.forEach((r) => {
+    const map = r.mesh.material.map;
+    if (map) map.offset.x = (map.offset.x + r.rate * dt) % 1;
+  });
+  rings.forEach((ring, i) => {
+    const m = ring.mesh;
+    if (!still) m.rotation.x += dt * ring.spin;
+    if (roaming) roam(ring, dt);
+    else m.position.lerp(fixedSpots[i], ease);
+    m.scale.setScalar(THREE.MathUtils.lerp(m.scale.x, size, ease));
+    m.rotation.y = ring.yaw + tilt.x * 0.8;
+    m.rotation.z = -tilt.y * 0.3;
+  });
+  renderer.render(scene, cam);
+});
+</script>
+</body>
+</html>
