@@ -53,6 +53,6 @@ A shader or WebGL error does not show up in these checks. It only appears in the
 
 Found by reading the code on 2026-11-12; nothing has been fixed. Parked until the owner finishes his manual test. Fix only what he confirms on screen. "Verified" means checked in the code and r170 source; the rest are reviewer findings or suspicions not yet seen in a browser.
 
-- Medium (verified): in Fixed mode on any landscape screen the ring passes through the text. 16:9, one ring: scale 0.936, outer radius 1.31, ring spins about x so its back reaches z=-1.31 behind TEXT_Z=-1.
+- ~~Medium (verified): in Fixed mode on any landscape screen the ring passes through the text. 16:9, one ring: scale 0.936, outer radius 1.31, ring spins about x so its back reaches z=-1.31 behind TEXT_Z=-1.~~ **Fixed 2026-12-04.** `TEXT_Z` is -1.6, which clears the deepest ring (1.310) by 0.290. The rows are sized from `viewSize(CAM_Z - TEXT_Z)`, so they still fill the frame at the same apparent size. `checks/td-check.mjs` now asserts ring depth against `TEXT_Z` read from the page, over 5 aspects x 1-8 rings.
 - Flicker (suspicion): scrolling-text outlines use alpha test with mipmaps and may break up on phones (try `alphaToCoverage`); overlapping roaming rings hide each other (three.js transmission limit).
 - Low: `RGBELoader().load` has no onError, so a failed HDR shows no message and the blob URL is never revoked.
