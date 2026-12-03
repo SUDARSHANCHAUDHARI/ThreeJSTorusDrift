@@ -1,10 +1,20 @@
 # ThreeJSTorusDrift
 
+**Live demo:** https://torusdrift.sudarshantechlabs.com
+
 ![License: MIT](https://img.shields.io/badge/license-MIT-green) ![three.js r170](https://img.shields.io/badge/three.js-r170-black) ![WebGL](https://img.shields.io/badge/platform-WebGL-blue)
 
 > Glass tori drifting over scrolling rows of your own text, rendered live with three.js.
 
 ThreeJSTorusDrift is a single-page WebGL piece. One to eight clear glass tori roam the screen over moving rows of text in a dark photographed studio, bending and splitting everything behind them. It is for anyone who wants to play with physically based glass in a browser.
+
+## Screenshots
+
+![ThreeJSTorusDrift screenshot 1](screenshots/screenshot-1.jpg)
+![ThreeJSTorusDrift screenshot 2](screenshots/screenshot-2.jpg)
+![ThreeJSTorusDrift screenshot 3](screenshots/screenshot-3.jpg)
+![ThreeJSTorusDrift screenshot 4](screenshots/screenshot-4.jpg)
+![ThreeJSTorusDrift screenshot 5](screenshots/screenshot-5.jpg)
 
 ## Overview
 
@@ -51,6 +61,22 @@ Requirements: a current browser with WebGL 2 and an internet connection. three.j
 - Fonts: Bricolage Grotesque and JetBrains Mono from Google Fonts
 - `MeshPhysicalMaterial`, `RGBELoader`
 - HDRI from [Poly Haven](https://polyhaven.com/a/studio_small_09) (CC0): `studio_small_09` at 1k as `textures/studio_small_09_1k.hdr.b64.txt`, and its 4k JPG as `textures/studio_small_09_4k.jpg`
+
+## Deployment
+
+Deployed to **Cloudflare Pages**, connected to this GitHub repo, at
+**https://torusdrift.sudarshantechlabs.com**. Every push to `main` deploys automatically.
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | (empty, there is no build) |
+| Build output directory | `/` |
+
+`_headers` adds the security headers. There is no `_redirects`: it is one page with no routes.
+
+**Visit counter.** `functions/api/visits.js` is a Cloudflare Pages Function at `/api/visits` (GET reads, POST adds one). The page counts one visit per browser per day and shows the total in the bottom-right corner. The count is stored in the shared D1 database `sudarshantechlabs-visits`, bound to the Pages project as `DB`, in the row `torusdrift`; the table creates itself. Without the binding, or on a local server, the counter simply stays hidden.
 
 ## License
 
