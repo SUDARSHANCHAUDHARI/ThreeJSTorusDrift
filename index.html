@@ -150,7 +150,13 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);   // until the photo arrives
 
-const CAM_Z = 5, TEXT_Z = -1;
+// TEXT_Z must clear the deepest ring. A ring sits at z=0 and spins about x, so it sweeps +/- its
+// own outer radius in z. The widest case is one ring on a landscape screen: layout() gives it
+// scale 0.936, outer radius 1.31, which reached behind text at z=-1 and cut through the words.
+// -1.6 leaves about 0.29 of clearance; checks/td-check.mjs asserts it over 8 aspects x 1-8 rings.
+// Nothing else needs changing: the rows are sized from viewSize(CAM_Z - TEXT_Z), so they still
+// fill the frame at the same apparent size.
+const CAM_Z = 5, TEXT_Z = -1.6;
 const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
 cam.position.set(0, 0, CAM_Z);
 

@@ -73,7 +73,11 @@ const run = new Function('THREE', 'OUTER', 'cam', 'front', 'rings', `
   layout();
   return { bounds, sizes, fixedSpots };`);
 const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
-let cases = 0;
+// A ring sits at z=0 and spins about x, so it sweeps +/- its outer radius in z. If that reaches
+// past TEXT_Z the ring cuts through the words, which is what it used to do at TEXT_Z=-1.
+const TEXT_Z = Number(/TEXT_Z\s*=\s*(-?[\d.]+)/.exec(html)[1]);
+assert.ok(Number.isFinite(TEXT_Z) && TEXT_Z < 0, `could not read TEXT_Z from the page, got ${TEXT_Z}`);
+let cases = 0, deepest = 0;
 for (const aspect of [16 / 9, 9 / 16, 1, 21 / 9, 9 / 19.5]) {
   cam.aspect = aspect;
   const h = 2 * Math.tan(THREE.MathUtils.degToRad(20)) * 5;
@@ -85,7 +89,11 @@ for (const aspect of [16 / 9, 9 / 16, 1, 21 / 9, 9 / 19.5]) {
     assert.equal(fixedSpots.length, n);
     for (const p of fixedSpots) assert.ok(Math.abs(p.x) + rf <= front.w / 2 + 1e-9 && Math.abs(p.y) + rf <= front.h / 2 + 1e-9, `fixed off screen, aspect ${aspect}, n ${n}`);
     for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) assert.ok(fixedSpots[a].distanceTo(fixedSpots[b]) >= 2 * rf - 1e-9, `fixed overlap, aspect ${aspect}, n ${n}`);
+    assert.ok(rf <= -TEXT_Z, `fixed ring reaches z=${(-rf).toFixed(3)}, behind the text at z=${TEXT_Z}, aspect ${aspect}, n ${n}`);
+    assert.ok(rr <= -TEXT_Z, `roaming ring reaches z=${(-rr).toFixed(3)}, behind the text at z=${TEXT_Z}, aspect ${aspect}, n ${n}`);
+    deepest = Math.max(deepest, rf, rr);
     cases++;
   }
 }
 console.log(`layout(): ${cases} cases (5 aspects x 1..8 tori): roaming tori touch the edge, fixed tori on screen with no overlap: ok`);
+console.log(`ring depth: deepest ring reaches z=${(-deepest).toFixed(3)}, text sits at z=${TEXT_Z}, clearance ${(-TEXT_Z - deepest).toFixed(3)}: ok`);
