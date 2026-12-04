@@ -258,7 +258,16 @@ function layoutBackdrop() {
   rowH = v.h / n;
   rowsW = v.w * 1.02;
   while (textRows.length < n) {
-    const mesh = new THREE.Mesh(rowGeo, new THREE.MeshBasicMaterial({ alphaTest: 0.5, toneMapped: false }));
+    /* alphaToCoverage antialiases the cut-out edge. A bare alphaTest is a hard per-pixel keep-or-discard,
+       so a mipmapped glyph edge breaks into stair-steps and crawls as the row scrolls -- worst on a phone,
+       where the rows are smallest. With it set, r170's alphatest_fragment becomes
+       `diffuseColor.a = smoothstep(alphaTest, alphaTest + fwidth(diffuseColor.a), diffuseColor.a)` and the
+       renderer enables SAMPLE_ALPHA_TO_COVERAGE, so the edge resolves across MSAA samples instead.
+       This needs a multisampled buffer, and it has one: the renderer is built with `antialias: true` and
+       the page draws straight to the canvas, with no EffectComposer to render into a plain target.
+       The material stays opaque -- no `transparent: true` -- so the transmission pass still sees the rows,
+       which is the contract these rows exist to satisfy. Checked by checks/loader-check.mjs. */
+    const mesh = new THREE.Mesh(rowGeo, new THREE.MeshBasicMaterial({ alphaTest: 0.5, alphaToCoverage: true, toneMapped: false }));
     scene.add(mesh);
     textRows.push({ mesh, rate: 0 });
   }
