@@ -180,7 +180,11 @@ fetch('textures/studio_small_09_1k.hdr.b64.txt')
       hdr.mapping = THREE.EquirectangularReflectionMapping;
       scene.environment = hdr;
       URL.revokeObjectURL(url);
-    }, undefined, (err) => console.error('Torus Drift: the studio HDR did not decode.', err));
+    }, undefined, (err) => {
+      // Revoke on the failure path too, or the blob stays held for the life of the page.
+      URL.revokeObjectURL(url);
+      console.error('Torus Drift: the studio HDR did not decode; the rings will not refract the studio.', err);
+    });
   })
   .catch((err) => console.error('Torus Drift: textures/studio_small_09_1k.hdr.b64.txt did not load.', err));
 new THREE.TextureLoader().load('textures/studio_small_09_4k.jpg', (photo) => {
