@@ -60,4 +60,27 @@ const flags = [...code.matchAll(/toneMapped: false/g)].length;
 assert.ok(flags >= 1, 'the text rows no longer set toneMapped: false, so the white text is now pushed through ACES');
 assert.ok(/renderer\.toneMapping = THREE\.ACESFilmicToneMapping/.test(code), 'the renderer no longer tone maps, so toneMapped: false has nothing to opt out of');
 console.log(`tone mapping ok: the page draws straight to the canvas, so the ${flags} toneMapped: false flag(s) do take effect`);
+
+/* ---------- 3: the text rows' cut-out edges are antialiased ----------
+   A bare alphaTest is a hard per-pixel keep-or-discard, so a mipmapped glyph edge stair-steps and crawls
+   as the row scrolls. alphaToCoverage resolves it across MSAA samples instead. It only does anything on a
+   multisampled buffer, which is the same condition as check 2: `antialias: true` AND a direct draw to the
+   canvas. An EffectComposer would render into a plain target and silently take both away.
+   --control-aa drops the flag and must fail. */
+const controlAA = process.argv.includes('--control-aa');
+const rowsCode = controlAA ? code.replace('alphaToCoverage: true, ', '') : code;
+
+assert.ok(/this\.alphaToCoverage = false/.test(three), 'r170 Material no longer has alphaToCoverage; re-derive how to antialias these edges');
+assert.ok(/SAMPLE_ALPHA_TO_COVERAGE/.test(three), 'r170 no longer enables SAMPLE_ALPHA_TO_COVERAGE, so the flag cannot do anything');
+assert.ok(
+  /diffuseColor\.a = smoothstep\( alphaTest, alphaTest \+ fwidth\( diffuseColor\.a \), diffuseColor\.a \);/.test(three),
+  "r170's alphatest_fragment no longer smooths alpha under ALPHA_TO_COVERAGE; the edges would go back to hard stair-steps",
+);
+assert.ok(/antialias: true/.test(rowsCode), 'the renderer is no longer built with antialias: true, so there are no MSAA samples for alphaToCoverage to resolve across');
+const rowMat = rowsCode.match(/new THREE\.MeshBasicMaterial\(\{ alphaTest: 0\.5,([^}]*)\}\)/);
+assert.ok(rowMat, 'the text row material is not in the form this check reads');
+assert.ok(/alphaToCoverage: true/.test(rowMat[1]), 'the text rows no longer set alphaToCoverage, so their cut-out edges stair-step and crawl as they scroll');
+// The rows must stay opaque, or the transmission pass stops seeing them and the glass goes black.
+assert.ok(!/transparent: true/.test(rowMat[1]), 'the text rows are transparent now; the transmission pass only sees opaque objects, so the rings would show nothing');
+console.log('text edges ok: alphaTest 0.5 with alphaToCoverage, on a multisampled canvas, and still opaque');
 console.log('torusdrift loader-check: all passed');
