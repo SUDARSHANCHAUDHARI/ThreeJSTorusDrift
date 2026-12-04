@@ -15,7 +15,7 @@ ThreeJSTorusDrift is a single static page, `index.html`, plus two files in `text
 - The hamburger button opens and closes the settings with correct `aria-expanded`; Escape closes them.
 - `prefers-reduced-motion` keeps the tori fixed and stops the text scrolling.
 - When WebGL is unavailable, the page shows the `#nogl` message instead of a blank screen.
-- The owner approved the current look on 2026-11-10. Change it only when asked, one part at a time.
+- The owner approved the look on 2026-11-10, but **that approval no longer covers the page**: `TEXT_Z` moved from -1 to -1.6 on 2026-12-04 to stop a Fixed-mode ring cutting through the text. The rows were resized so they fill the frame at the same apparent size, so the change is meant to be invisible — but nobody has confirmed that on screen. Treat the text's depth as awaiting his eyes; everything else carries the 2026-11-10 approval. Change it only when asked, one part at a time.
 
 ## Verification
 
@@ -37,6 +37,9 @@ Then run the check and its control:
 ```sh
 node checks/td-check.mjs              # exit 0: studio HDR and photo present, no RoomEnvironment or painted field, VIEW_YAW centres photo column 0.78, key light maps back to the HDR's brightest lamp, layout() keeps tori on screen without overlap (5 aspects x 1 to 8 tori)
 node checks/td-check.mjs --control    # exit 1: dropping three.js's background-rotation sign flip must fail
+node checks/loader-check.mjs                   # exit 0: the HDR blob URL is revoked on both paths; the page draws to the canvas, so toneMapped: false takes effect
+node checks/loader-check.mjs --control         # exit 1: the revoke dropped from onError
+node checks/loader-check.mjs --control-compose # exit 1: a composer added, which would make every toneMapped: false here dead
 ```
 
 A shader or WebGL error does not show up in these checks. It only appears in the browser console, so serve the folder (`python3 -m http.server`) and ask the owner to confirm the render. Do not use browser automation, screenshots, recordings or traces unless the project owner explicitly authorizes that exact action in the current request.
@@ -55,4 +58,5 @@ Found by reading the code on 2026-11-12; nothing has been fixed. Parked until th
 
 - ~~Medium (verified): in Fixed mode on any landscape screen the ring passes through the text. 16:9, one ring: scale 0.936, outer radius 1.31, ring spins about x so its back reaches z=-1.31 behind TEXT_Z=-1.~~ **Fixed 2026-12-04.** `TEXT_Z` is -1.6, which clears the deepest ring (1.310) by 0.290. The rows are sized from `viewSize(CAM_Z - TEXT_Z)`, so they still fill the frame at the same apparent size. `checks/td-check.mjs` now asserts ring depth against `TEXT_Z` read from the page, over 5 aspects x 1-8 rings.
 - Flicker (suspicion): scrolling-text outlines use alpha test with mipmaps and may break up on phones (try `alphaToCoverage`); overlapping roaming rings hide each other (three.js transmission limit).
-- Low: `RGBELoader().load` has no onError, so a failed HDR shows no message and the blob URL is never revoked.
+- ~~Low: `RGBELoader().load` has no onError, so a failed HDR shows no message and the blob URL is never revoked.~~ **Half of this was already done; the other half fixed 2026-12-04.** Read rather than assumed from the sibling repos: the loader already had an `onError` that logged, so the "no message" half was stale — but it did not revoke the blob URL, which the success path does, so a failed decode held the blob for the life of the page. Covered by check 1 in `checks/loader-check.mjs`, with `--control`.
+- **Not a finding, recorded because it nearly became one:** `toneMapped: false` on the text rows **works here** and must not be deleted. The sibling `ThreeJSPrismSplit` had the same flags removed on 2026-12-04 as dead code, correctly — it draws through an `EffectComposer`, where r170 never applies a material's own tone mapping. This page calls `renderer.render` straight to the canvas, so the flag does take effect and removing it would push the white text through ACES. Check 2 in `checks/loader-check.mjs` pins that, and `--control-compose` fails if a composer is ever added.
