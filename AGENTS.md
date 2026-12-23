@@ -16,7 +16,7 @@ ThreeJSTorusDrift is a single static page, `index.html`, plus two files in `text
 - The hamburger button opens and closes the settings with correct `aria-expanded`; Escape closes them.
 - `prefers-reduced-motion` keeps the tori fixed and stops the text scrolling.
 - When WebGL is unavailable, the page shows the `#nogl` message instead of a blank screen.
-- The owner approved the look on 2026-11-10, but **that approval no longer covers the page**: `TEXT_Z` moved from -1 to -1.6 on 2026-12-04 to stop a Fixed-mode ring cutting through the text. The rows were resized so they fill the frame at the same apparent size, so the change is meant to be invisible — but nobody has confirmed that on screen. Owner approval of the current page is pending. Change it only when asked, one part at a time.
+- The owner approved the current look on 2026-12-23. That covers the 2026-12-04 move of `TEXT_Z` from -1 to -1.6, which stopped a Fixed-mode ring cutting through the text; the rows were resized to fill the frame at the same apparent size. Change it only when asked, one part at a time.
 
 ## Deployment and visit counter
 
