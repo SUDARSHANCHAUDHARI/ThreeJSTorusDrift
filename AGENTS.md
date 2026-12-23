@@ -18,6 +18,10 @@ ThreeJSTorusDrift is a single static page, `index.html`, plus two files in `text
 - When WebGL is unavailable, the page shows the `#nogl` message instead of a blank screen.
 - The owner approved the look on 2026-11-10, but **that approval no longer covers the page**: `TEXT_Z` moved from -1 to -1.6 on 2026-12-04 to stop a Fixed-mode ring cutting through the text. The rows were resized so they fill the frame at the same apparent size, so the change is meant to be invisible — but nobody has confirmed that on screen. Treat the text's depth as awaiting his eyes; everything else carries the 2026-11-10 approval. Change it only when asked, one part at a time.
 
+## Deployment and visit counter
+
+The site is served by the shared `threejs-sites` Cloudflare Worker, deployed from the `stl-edge` repository. The Worker answers `/api/visits` and holds the D1 binding `DB` (database `sudarshantechlabs-visits`); this page counts in the row `torusdrift`. `functions/api/visits.js` is the older Cloudflare Pages version of the endpoint, kept but not deployed: changing it does not change the live site.
+
 ## Verification
 
 Syntax-check the module script before committing:
